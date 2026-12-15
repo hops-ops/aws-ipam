@@ -235,11 +235,14 @@ spec:
         externalName: ipam-pool-0123456789abcdef0
         # Format: cidr_pool-id
         cidrExternalName: 10.0.0.0/8_ipam-pool-0123456789abcdef0
+        cidrManagementPolicies: ["Observe"]
         managementPolicies: ["Observe", "Update", "LateInitialize"]
         allocations:
           netmaskLength:
             default: 20
 ```
+
+Set `cidrManagementPolicies` to keep an adopted CIDR in Observe mode while Crossplane updates its pool. A generated CIDR inherits the pool’s effective policies when the field is omitted.
 
 ## Using IPAM Pools
 

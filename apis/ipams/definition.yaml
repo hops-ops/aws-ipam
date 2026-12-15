@@ -172,6 +172,12 @@ spec:
                           minimum: 8
                           maximum: 32
                           description: Netmask length for auto-assigned CIDR. Conflicts with cidr.
+                        cidrManagementPolicies:
+                          type: array
+                          description: Management policies for the generated CIDR. Defaults to the effective pool policies.
+                          items:
+                            type: string
+                            enum: ["*", Create, Observe, Update, Delete, LateInitialize]
                         cidrExternalName:
                           type: string
                           description: |
@@ -273,6 +279,12 @@ spec:
                               minimum: 9
                               maximum: 128
                               description: Netmask length for AWS to auto-assign from fd00::/8 range.
+                            cidrManagementPolicies:
+                              type: array
+                              description: Management policies for the generated CIDR. Defaults to the effective pool policies.
+                              items:
+                                type: string
+                                enum: ["*", Create, Observe, Update, Delete, LateInitialize]
                             cidrExternalName:
                               type: string
                               description: VPCIpamPoolCidr external name to adopt.
@@ -372,6 +384,12 @@ spec:
                               description: |
                                 Netmask length for the Amazon-provided IPv6 CIDR block.
                                 AWS limits this to /40-/52. Default /52 provides 16 VPC allocations.
+                            cidrManagementPolicies:
+                              type: array
+                              description: Management policies for the generated CIDR. Defaults to the effective pool policies.
+                              items:
+                                type: string
+                                enum: ["*", Create, Observe, Update, Delete, LateInitialize]
                             cidrExternalName:
                               type: string
                               description: VPCIpamPoolCidr external name to adopt.

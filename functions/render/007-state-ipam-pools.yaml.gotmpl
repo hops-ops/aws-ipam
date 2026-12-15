@@ -72,6 +72,7 @@
     "locale" ($pool.locale | default "")
     "description" ($pool.description | default (printf "%s pool for %s" $poolName $state.ipam.name))
     "managementPolicies" $poolMgmtPolicies
+    "cidrManagementPolicies" (dig "cidrManagementPolicies" $poolMgmtPolicies $pool)
     "labels" (merge $state.ipam.labels (dict "hops.ops.com.ai/ipam-pool" $poolName) ($pool.labels | default dict))
     "tags" (merge $state.ipam.tags (dict "hops.ops.com.ai/ipam-pool" $poolName) ($pool.tags | default dict))
     "forProvider" ($pool.forProvider | default dict)
@@ -159,6 +160,7 @@
     "locale" ($pool.locale | default "")
     "description" ($pool.description | default (printf "%s pool for %s" $poolName $state.ipam.name))
     "managementPolicies" $poolMgmtPolicies
+    "cidrManagementPolicies" (dig "cidrManagementPolicies" $poolMgmtPolicies $pool)
     "labels" (merge $state.ipam.labels (dict "hops.ops.com.ai/ipam-pool" $poolName) ($pool.labels | default dict))
     "tags" (merge $state.ipam.tags (dict "hops.ops.com.ai/ipam-pool" $poolName) ($pool.tags | default dict))
     "forProvider" ($pool.forProvider | default dict)
@@ -239,6 +241,7 @@
     "locale" ($pool.locale | default "")
     "description" ($pool.description | default (printf "%s pool for %s" $poolName $state.ipam.name))
     "managementPolicies" $poolMgmtPolicies
+    "cidrManagementPolicies" (dig "cidrManagementPolicies" $poolMgmtPolicies $pool)
     "labels" (merge $state.ipam.labels (dict "hops.ops.com.ai/ipam-pool" $poolName) ($pool.labels | default dict))
     "tags" (merge $state.ipam.tags (dict "hops.ops.com.ai/ipam-pool" $poolName) ($pool.tags | default dict))
     "forProvider" ($pool.forProvider | default dict)
