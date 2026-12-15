@@ -175,7 +175,7 @@ metadata:
   labels:
     {{- toYaml $pool.labels | nindent 4 }}
 spec:
-  managementPolicies: {{ toYaml $pool.managementPolicies | nindent 4 }}
+  managementPolicies: {{ toYaml $pool.cidrManagementPolicies | nindent 4 }}
   forProvider:
     netmaskLength: {{ $pool.netmaskLength }}
     ipamPoolIdRef:

@@ -908,7 +908,12 @@ _items = [
                     pools.ipv4 = [
                         {name = "observe-only", cidr = "10.0.0.0/8", managementPolicies = ["Observe"]}
                         {name = "full-manage", cidr = "172.16.0.0/12"}
+                        {name = "adopted", cidr = "192.168.0.0/16", managementPolicies = ["Observe", "Update"], cidrManagementPolicies = ["Observe"]}
                     ]
+                    pools.ipv6 = {
+                        ula = [{name = "private", netmaskLength = 48, managementPolicies = ["Observe", "Update"], cidrManagementPolicies = []}]
+                        gua = [{name = "public", locale = "us-east-1", netmaskLength = 52, managementPolicies = ["Observe", "Update"], cidrManagementPolicies = ["Observe"]}]
+                    }
                 }
             }
             observedResources = [
@@ -941,6 +946,42 @@ _items = [
                     kind = "VPCIpamPool"
                     metadata.name = "test-override-full-manage"
                     spec.managementPolicies = ["*"]
+                }
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpamPoolCidr"
+                    metadata.name = "test-override-observe-only-cidr"
+                    spec.managementPolicies = ["Observe"]
+                }
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpamPoolCidr"
+                    metadata.name = "test-override-full-manage-cidr"
+                    spec.managementPolicies = ["*"]
+                }
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpamPool"
+                    metadata.name = "test-override-adopted"
+                    spec.managementPolicies = ["Observe", "Update"]
+                }
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpamPoolCidr"
+                    metadata.name = "test-override-adopted-cidr"
+                    spec.managementPolicies = ["Observe"]
+                }
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpamPoolCidr"
+                    metadata.name = "test-override-private-cidr"
+                    spec.managementPolicies = []
+                }
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpamPoolCidr"
+                    metadata.name = "test-override-public-cidr"
+                    spec.managementPolicies = ["Observe"]
                 }
             ]
         }
