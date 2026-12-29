@@ -33,7 +33,10 @@ jobs:
           { "example": "examples/ipams/standard.yaml", "observed_resources": "examples/test/mocks/observed-resources/standard/steps/2/" },
           { "example": "examples/ipams/standard.yaml", "observed_resources": "examples/test/mocks/observed-resources/standard/steps/3/" },
           { "example": "examples/ipams/standard.yaml", "observed_resources": "examples/test/mocks/observed-resources/standard/steps/4/" },
-          { "example": "examples/ipams/management-policies.yaml" }
+          { "example": "examples/ipams/management-policies.yaml" },
+          { "example": "examples/ipams/import-existing.yaml" },
+          { "example": "examples/ipams/import-existing.yaml", "observed_resources": "examples/test/mocks/observed-resources/import-existing/steps/1/" },
+          { "example": "examples/ipams/ipv6-only.yaml" }
         ]
       api_path: apis/ipams
       error_on_missing_schemas: true

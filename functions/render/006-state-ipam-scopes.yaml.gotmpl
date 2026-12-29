@@ -26,6 +26,7 @@
     "description" ($scope.description | default (printf "Custom scope %s for %s" $scopeName $state.ipam.name))
     "labels" (merge (dict) $state.ipam.labels (dict "hops.ops.com.ai/ipam-scope" $scopeName))
     "tags" (merge (dict) $state.ipam.tags (dict "hops.ops.com.ai/ipam-scope" $scopeName) ($scope.tags | default dict))
+    "forProvider" ($scope.forProvider | default dict)
     "ready" ($scopeObs.ready | default false)
     "render" true
   }}

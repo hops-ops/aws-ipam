@@ -35,7 +35,7 @@ spec:
   managementPolicies: {{ toYaml $pool.managementPolicies | nindent 4 }}
   forProvider:
     addressFamily: {{ $pool.addressFamily }}
-    description: {{ $pool.description }}
+    description: {{ $pool.description | toJson }}
     {{- if $pool.isChildPool }}
     sourceIpamPoolId: {{ $pool.parentId }}
     ipamScopeId: {{ $pool.scopeId }}
@@ -66,7 +66,7 @@ spec:
     {{- end }}
   providerConfigRef:
     kind: {{ $ipam.providerConfig.kind }}
-    name: {{ $ipam.providerConfig.name }}
+    name: {{ $ipam.providerConfig.name | toJson }}
 
     # -------------------------------------------------------------------------
     # Usage: Delete pool before custom scope
@@ -178,7 +178,7 @@ spec:
   managementPolicies: {{ toYaml $pool.cidrManagementPolicies | nindent 4 }}
   forProvider:
     {{- if $pool.cidr }}
-    cidr: {{ $pool.cidr }}
+    cidr: {{ $pool.cidr | toJson }}
     {{- else if $pool.netmaskLength }}
     netmaskLength: {{ $pool.netmaskLength }}
     {{- end }}
@@ -187,7 +187,7 @@ spec:
     region: {{ $pool.region }}
   providerConfigRef:
     kind: {{ $ipam.providerConfig.kind }}
-    name: {{ $ipam.providerConfig.name }}
+    name: {{ $ipam.providerConfig.name | toJson }}
 
       # -----------------------------------------------------------------------
       # Usage: Delete CIDR before Pool

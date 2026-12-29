@@ -24,7 +24,6 @@ spec:
             description: Desired state for the IPAM resources.
             required:
             - region
-            - pools
             properties:
               labels:
                 type: object
@@ -111,6 +110,12 @@ spec:
                     description:
                       type: string
                       description: Description for the scope.
+                    forProvider:
+                      type: object
+                      description: |
+                        Override any forProvider field on the VPCIpamScope resource.
+                        Keys here overwrite template defaults (tags replaces the whole tag set).
+                      x-kubernetes-preserve-unknown-fields: true
                     tags:
                       type: object
                       description: Extra tags merged with spec.tags and defaults.
@@ -119,14 +124,13 @@ spec:
                       x-kubernetes-preserve-unknown-fields: true
               pools:
                 type: object
-                description: IPAM pools organized by address family and type.
-                required:
-                - ipv4
+                description: |
+                  IPAM pools organized by address family and type. Optional: an IPAM
+                  may hold only IPv6 pools, or none.
                 properties:
                   ipv4:
                     type: array
                     description: IPv4 address pools.
-                    minItems: 1
                     items:
                       type: object
                       required:
@@ -241,8 +245,8 @@ spec:
                         type: array
                         description: |
                           IPv6 Unique Local Address (ULA) pools. These are private IPv6 addresses
-                          from the fd00::/8 range, auto-assigned by AWS based on netmaskLength.
-                          Always use the IPAM's private scope.
+                          from the fd00::/8 range, auto-assigned by AWS based on netmaskLength
+                          or stated with cidr. Always use the IPAM's private scope.
                         items:
                           type: object
                           required:
@@ -274,11 +278,17 @@ spec:
                               type: object
                               description: Override any forProvider field on the VPCIpamPool resource.
                               x-kubernetes-preserve-unknown-fields: true
+                            cidr:
+                              type: string
+                              description: |
+                                CIDR provisioned into the pool (e.g., fd12:3456:789a::/48).
+                                Takes precedence over netmaskLength. Use it to import a pool
+                                whose CIDR already exists.
                             netmaskLength:
                               type: integer
                               minimum: 9
                               maximum: 128
-                              description: Netmask length for AWS to auto-assign from fd00::/8 range.
+                              description: Netmask length for AWS to auto-assign from fd00::/8 range. Ignored when cidr is set.
                             cidrManagementPolicies:
                               type: array
                               description: Management policies for the generated CIDR. Defaults to the effective pool policies.
@@ -376,14 +386,23 @@ spec:
                               type: object
                               description: Override any forProvider field on the VPCIpamPool resource.
                               x-kubernetes-preserve-unknown-fields: true
+                            cidr:
+                              type: string
+                              description: |
+                                CIDR provisioned into the pool (e.g., 2600:1f26:47:c000::/52).
+                                Takes precedence over netmaskLength. Use it to import a pool
+                                whose CIDR already exists, to carve a child pool out of its
+                                parent, or for a BYOIP range. A child pool has a CIDR only
+                                when this is set.
                             netmaskLength:
                               type: integer
                               minimum: 40
                               maximum: 52
                               default: 52
                               description: |
-                                Netmask length for the Amazon-provided IPv6 CIDR block.
-                                AWS limits this to /40-/52. Default /52 provides 16 VPC allocations.
+                                Netmask length for the Amazon-provided IPv6 CIDR block of a
+                                top-level pool. AWS limits this to /40-/52. Default /52 provides
+                                16 VPC allocations. Ignored when cidr is set and on child pools.
                             cidrManagementPolicies:
                               type: array
                               description: Management policies for the generated CIDR. Defaults to the effective pool policies.

@@ -1,0 +1,25 @@
+# Parent GUA pool observed, so its child pool renders
+apiVersion: ec2.aws.m.upbound.io/v1beta1
+kind: VPCIpamPool
+metadata:
+  name: imported-ipv6-public
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: ipam-pool-ipv6-public
+    gotemplating.fn.crossplane.io/composition-resource-name: ipam-pool-ipv6-public
+    crossplane.io/external-name: ipam-pool-0cccccccccccccccc
+status:
+  conditions:
+    - type: Ready
+      status: "True"
+    - type: Synced
+      status: "True"
+  atProvider:
+    id: ipam-pool-0cccccccccccccccc
+    arn: arn:aws:ec2::123456789012:ipam-pool/ipam-pool-0cccccccccccccccc
+    ipamScopeId: ipam-scope-0bbb444455556666b
+    ipamScopeType: public
+    addressFamily: ipv6
+    publicIpSource: amazon
+    awsService: ec2
+    state: create-complete

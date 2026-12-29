@@ -29,16 +29,19 @@ metadata:
 spec:
   managementPolicies: {{ toYaml $ipam.managementPolicies | nindent 4 }}
   forProvider:
-    description: {{ $scope.description }}
+    description: {{ $scope.description | toJson }}
     ipamIdRef:
-      name: {{ $ipam.name }}
+      name: {{ $ipam.name | toJson }}
     region: {{ $ipam.region }}
     tags:
       Name: {{ $scope.resourceName }}
       {{- toYaml $scope.tags | nindent 6 }}
+    {{- with $scope.forProvider }}
+    {{ toYaml . | nindent 4 }}
+    {{- end }}
   providerConfigRef:
     kind: {{ $ipam.providerConfig.kind }}
-    name: {{ $ipam.providerConfig.name }}
+    name: {{ $ipam.providerConfig.name | toJson }}
 
   # ---------------------------------------------------------------------------
   # Usage: Delete custom scope before IPAM
@@ -63,7 +66,7 @@ spec:
     apiVersion: ec2.aws.m.upbound.io/v1beta1
     kind: VPCIpam
     resourceRef:
-      name: {{ $ipam.name }}
+      name: {{ $ipam.name | toJson }}
 
   {{- end }}
 {{- end }}

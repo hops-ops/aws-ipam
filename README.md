@@ -244,6 +244,36 @@ spec:
 
 Set `cidrManagementPolicies` to keep an adopted CIDR in Observe mode while Crossplane updates its pool. A generated CIDR inherits the pool’s effective policies when the field is omitted.
 
+To leave everything exactly as it is, observe only and state what exists:
+
+```yaml
+spec:
+  managementPolicies: ["Observe"]
+  externalName: ipam-0123456789abcdef0
+  region: us-east-1
+  scopes:
+    - name: team-a
+      externalName: ipam-scope-0123456789abcdef0
+      forProvider:                      # overrides the template's description and tags
+        description: "Team A: isolated"
+        tags:
+          Owner: team-a
+  pools:                                # optional: omit for an IPAM without pools
+    ipv6:
+      gua:
+        - name: ipv6-public
+          externalName: ipam-pool-0fedcba9876543210
+          cidr: "2600:1f26:47:c000::/52"  # the CIDR the pool already has
+          cidrExternalName: "2600:1f26:47:c000::/52_ipam-pool-0fedcba9876543210"
+          forProvider:
+            description: "Public IPv6"
+            tags: {}                    # the pool has no tags
+```
+
+- `forProvider` on the IPAM, a scope or a pool overwrites what the template would set; `forProvider.tags` replaces the whole default tag set (`Name`, `hops.ops.com.ai/*`).
+- IPv6 pools accept `cidr` as IPv4 pools do; it takes precedence over `netmaskLength`. A GUA child pool has a CIDR only when `cidr` is set.
+- One CIDR per pool is composed. Further CIDRs provisioned into an imported pool are left as they are and are not represented.
+
 ## Using IPAM Pools
 
 Reference pool IDs from status when creating VPCs. The XRD exposes all pool IDs for downstream consumption.
