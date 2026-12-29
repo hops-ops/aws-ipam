@@ -1289,6 +1289,174 @@ _items = [
         }
     }
 
+    # =========================================================================
+    # Test: Pool tags and labels stay on their own pool
+    # =========================================================================
+    # When: Two pools have different tags and labels
+    # Then: Each pool carries its own name and values, never another pool's,
+    #       and the IPAM carries no pool-specific tag or label
+    # Regression: sprig merge writes into its first argument, so merging into
+    # the shared base map gave every pool (and the IPAM) the first pool's values.
+    metav1alpha1.CompositionTest{
+        metadata.name = "pool-tags-and-labels-stay-per-pool"
+        spec = {
+            compositionPath = "apis/ipams/composition.yaml"
+            xrdPath = "apis/ipams/definition.yaml"
+            timeoutSeconds = 120
+            validate = True
+            xr = {
+                apiVersion = "aws.hops.ops.com.ai/v1alpha1"
+                kind = "IPAM"
+                metadata.name = "test-leak"
+                spec = {
+                    region = "us-east-1"
+                    tags = {env = "prod"}
+                    pools = {
+                        ipv4 = [
+                            {name = "pool-a", cidr = "10.0.0.0/16", tags = {team = "a"}, labels = {tier = "a"}}
+                            {name = "pool-b", cidr = "10.1.0.0/16", tags = {team = "b"}, labels = {tier = "b"}}
+                        ]
+                        ipv6.ula = [{name = "pool-c", netmaskLength = 48, tags = {team = "c"}}]
+                    }
+                }
+            }
+            observedResources = [
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpam"
+                    metadata = {
+                        name = "test-leak"
+                        annotations = {"crossplane.io/composition-resource-name" = "ipam"}
+                    }
+                    status = {
+                        conditions = [{type = "Ready", status = "True"}]
+                        atProvider = {
+                            id = "ipam-test"
+                            privateDefaultScopeId = "ipam-scope-private-test"
+                            publicDefaultScopeId = "ipam-scope-public-test"
+                        }
+                    }
+                }
+            ]
+            assertResources = [
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpam"
+                    metadata = {
+                        name = "test-leak"
+                        "(contains(keys(labels), 'hops.ops.com.ai/ipam-pool'))" = False
+                        "(contains(keys(labels), 'tier'))" = False
+                    }
+                    spec.forProvider = {
+                        "(contains(keys(tags), 'hops.ops.com.ai/ipam-pool'))" = False
+                        "(contains(keys(tags), 'team'))" = False
+                        tags = {env = "prod"}
+                    }
+                }
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpamPool"
+                    metadata = {
+                        name = "test-leak-pool-a"
+                        labels = {"hops.ops.com.ai/ipam-pool" = "pool-a", tier = "a"}
+                    }
+                    spec.forProvider.tags = {
+                        "hops.ops.com.ai/ipam-pool" = "pool-a"
+                        team = "a"
+                        env = "prod"
+                    }
+                }
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpamPool"
+                    metadata = {
+                        name = "test-leak-pool-b"
+                        labels = {"hops.ops.com.ai/ipam-pool" = "pool-b", tier = "b"}
+                    }
+                    spec.forProvider.tags = {
+                        "hops.ops.com.ai/ipam-pool" = "pool-b"
+                        team = "b"
+                        env = "prod"
+                    }
+                }
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpamPool"
+                    metadata = {
+                        name = "test-leak-pool-c"
+                        labels = {"hops.ops.com.ai/ipam-pool" = "pool-c"}
+                        "(contains(keys(labels), 'tier'))" = False
+                    }
+                    spec.forProvider.tags = {
+                        "hops.ops.com.ai/ipam-pool" = "pool-c"
+                        team = "c"
+                    }
+                }
+            ]
+        }
+    }
+
+    # =========================================================================
+    # Test: Scope tags and labels stay on their own scope
+    # =========================================================================
+    # When: Two custom scopes have different tags, and a pool uses one of them
+    # Then: Each scope carries its own name and tags; the pool carries no scope tag
+    metav1alpha1.CompositionTest{
+        metadata.name = "scope-tags-and-labels-stay-per-scope"
+        spec = {
+            compositionPath = "apis/ipams/composition.yaml"
+            xrdPath = "apis/ipams/definition.yaml"
+            timeoutSeconds = 120
+            validate = True
+            xr = {
+                apiVersion = "aws.hops.ops.com.ai/v1alpha1"
+                kind = "IPAM"
+                metadata.name = "test-scope-leak"
+                spec = {
+                    region = "us-east-1"
+                    scopes = [
+                        {name = "team-a", tags = {team = "a"}}
+                        {name = "team-b", tags = {team = "b"}}
+                    ]
+                    pools.ipv4 = [{name = "pool", cidr = "10.0.0.0/8", scopeRef = "team-b"}]
+                }
+            }
+            assertResources = [
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpamScope"
+                    metadata = {
+                        name = "test-scope-leak-scope-team-a"
+                        labels = {"hops.ops.com.ai/ipam-scope" = "team-a"}
+                    }
+                    spec.forProvider.tags = {"hops.ops.com.ai/ipam-scope" = "team-a", team = "a"}
+                }
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpamScope"
+                    metadata = {
+                        name = "test-scope-leak-scope-team-b"
+                        labels = {"hops.ops.com.ai/ipam-scope" = "team-b"}
+                    }
+                    spec.forProvider.tags = {"hops.ops.com.ai/ipam-scope" = "team-b", team = "b"}
+                }
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpamPool"
+                    metadata = {
+                        name = "test-scope-leak-pool"
+                        "(contains(keys(labels), 'hops.ops.com.ai/ipam-scope'))" = False
+                    }
+                    spec.forProvider = {
+                        ipamScopeIdRef.name = "test-scope-leak-scope-team-b"
+                        "(contains(keys(tags), 'hops.ops.com.ai/ipam-scope'))" = False
+                        "(contains(keys(tags), 'team'))" = False
+                    }
+                }
+            ]
+        }
+    }
+
 ]
 
 items = _items

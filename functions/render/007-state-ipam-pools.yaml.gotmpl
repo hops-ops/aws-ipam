@@ -73,8 +73,8 @@
     "description" ($pool.description | default (printf "%s pool for %s" $poolName $state.ipam.name))
     "managementPolicies" $poolMgmtPolicies
     "cidrManagementPolicies" (dig "cidrManagementPolicies" $poolMgmtPolicies $pool)
-    "labels" (merge $state.ipam.labels (dict "hops.ops.com.ai/ipam-pool" $poolName) ($pool.labels | default dict))
-    "tags" (merge $state.ipam.tags (dict "hops.ops.com.ai/ipam-pool" $poolName) ($pool.tags | default dict))
+    "labels" (merge (dict) $state.ipam.labels (dict "hops.ops.com.ai/ipam-pool" $poolName) ($pool.labels | default dict))
+    "tags" (merge (dict) $state.ipam.tags (dict "hops.ops.com.ai/ipam-pool" $poolName) ($pool.tags | default dict))
     "forProvider" ($pool.forProvider | default dict)
     "externalName" ($pool.externalName | default "")
     "cidrExternalName" ($pool.cidrExternalName | default "")
@@ -161,8 +161,8 @@
     "description" ($pool.description | default (printf "%s pool for %s" $poolName $state.ipam.name))
     "managementPolicies" $poolMgmtPolicies
     "cidrManagementPolicies" (dig "cidrManagementPolicies" $poolMgmtPolicies $pool)
-    "labels" (merge $state.ipam.labels (dict "hops.ops.com.ai/ipam-pool" $poolName) ($pool.labels | default dict))
-    "tags" (merge $state.ipam.tags (dict "hops.ops.com.ai/ipam-pool" $poolName) ($pool.tags | default dict))
+    "labels" (merge (dict) $state.ipam.labels (dict "hops.ops.com.ai/ipam-pool" $poolName) ($pool.labels | default dict))
+    "tags" (merge (dict) $state.ipam.tags (dict "hops.ops.com.ai/ipam-pool" $poolName) ($pool.tags | default dict))
     "forProvider" ($pool.forProvider | default dict)
     "externalName" ($pool.externalName | default "")
     "cidrExternalName" ($pool.cidrExternalName | default "")
@@ -242,8 +242,8 @@
     "description" ($pool.description | default (printf "%s pool for %s" $poolName $state.ipam.name))
     "managementPolicies" $poolMgmtPolicies
     "cidrManagementPolicies" (dig "cidrManagementPolicies" $poolMgmtPolicies $pool)
-    "labels" (merge $state.ipam.labels (dict "hops.ops.com.ai/ipam-pool" $poolName) ($pool.labels | default dict))
-    "tags" (merge $state.ipam.tags (dict "hops.ops.com.ai/ipam-pool" $poolName) ($pool.tags | default dict))
+    "labels" (merge (dict) $state.ipam.labels (dict "hops.ops.com.ai/ipam-pool" $poolName) ($pool.labels | default dict))
+    "tags" (merge (dict) $state.ipam.tags (dict "hops.ops.com.ai/ipam-pool" $poolName) ($pool.tags | default dict))
     "forProvider" ($pool.forProvider | default dict)
     "externalName" ($pool.externalName | default "")
     "cidrExternalName" ($pool.cidrExternalName | default "")
