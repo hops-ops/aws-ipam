@@ -129,10 +129,10 @@ spec:
     {{- end }}
 
     # -------------------------------------------------------------------------
-    # VPCIpamPoolCidr - a top-level GUA pool always has one (Amazon allocates it
-    # by netmaskLength unless cidr is stated); a child pool only when cidr is stated
+    # VPCIpamPoolCidr - cidr if stated, else (top-level pools, unless
+    # provisionCidr is false) one Amazon allocates by netmaskLength
     # -------------------------------------------------------------------------
-    {{- if or $pool.cidr (not $pool.isChildPool) }}
+    {{- if or $pool.cidr $pool.provisionCidr }}
 
 ---
 apiVersion: ec2.aws.m.upbound.io/v1beta1

@@ -1,0 +1,20 @@
+# Additional CIDR of the global pool observed
+apiVersion: ec2.aws.m.upbound.io/v1beta1
+kind: VPCIpamPoolCidr
+metadata:
+  name: imported-global-cidr-100-64-0-0-10
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: ipam-pool-global-cidr-100-64-0-0-10
+    gotemplating.fn.crossplane.io/composition-resource-name: ipam-pool-global-cidr-100-64-0-0-10
+    crossplane.io/external-name: 100.64.0.0/10_ipam-pool-0aaaaaaaaaaaaaaaa
+status:
+  conditions:
+    - type: Ready
+      status: "True"
+    - type: Synced
+      status: "True"
+  atProvider:
+    id: 100.64.0.0/10_ipam-pool-0aaaaaaaaaaaaaaaa
+    cidr: 100.64.0.0/10
+    ipamPoolId: ipam-pool-0aaaaaaaaaaaaaaaa

@@ -1,0 +1,20 @@
+# Additional CIDR of the eu-west-1 pool observed
+apiVersion: ec2.aws.m.upbound.io/v1beta1
+kind: VPCIpamPoolCidr
+metadata:
+  name: imported-eu-west-1-cidr-10-32-0-0-12
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: ipam-pool-eu-west-1-cidr-10-32-0-0-12
+    gotemplating.fn.crossplane.io/composition-resource-name: ipam-pool-eu-west-1-cidr-10-32-0-0-12
+    crossplane.io/external-name: 10.32.0.0/12_ipam-pool-0bbbbbbbbbbbbbbbb
+status:
+  conditions:
+    - type: Ready
+      status: "True"
+    - type: Synced
+      status: "True"
+  atProvider:
+    id: 10.32.0.0/12_ipam-pool-0bbbbbbbbbbbbbbbb
+    cidr: 10.32.0.0/12
+    ipamPoolId: ipam-pool-0bbbbbbbbbbbbbbbb

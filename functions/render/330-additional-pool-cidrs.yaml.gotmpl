@@ -1,0 +1,102 @@
+# code: language=yaml
+# yaml-language-server: $schema=../../.up/json/models/index.schema.json
+#
+# Additional Pool CIDRs
+# =====================
+# Renders a VPCIpamPoolCidr for every entry of a pool's additionalCidrs, whatever
+# the pool's family, and the Usages that keep it until its pool's children are gone
+# and the pool until it is gone. The pool's own CIDR is rendered with the pool.
+#
+
+{{- $ipam := $state.ipam }}
+{{- $obs := $state.observed }}
+{{- $allPools := concat $ipam.pools.ipv4 $ipam.pools.ipv6.ula $ipam.pools.ipv6.gua }}
+
+{{- range $pool := $allPools }}
+{{- if $pool.render }}
+{{- range $cidr := $pool.additionalCidrs }}
+  {{- $cidrKey := printf "%s-cidr-%s" $pool.key $cidr.name }}
+  {{- $cidrResourceName := printf "%s-%s" $pool.cidrResourceName $cidr.name }}
+
+# -----------------------------------------------------------------------------
+# VPCIpamPoolCidr: {{ $cidrResourceName }}
+# -----------------------------------------------------------------------------
+---
+apiVersion: ec2.aws.m.upbound.io/v1beta1
+kind: VPCIpamPoolCidr
+metadata:
+  name: {{ $cidrResourceName }}
+  annotations:
+    {{ setResourceNameAnnotation $cidrKey }}
+    {{- if $cidr.externalName }}
+    crossplane.io/external-name: {{ $cidr.externalName | quote }}
+    {{- end }}
+  labels:
+    {{- toYaml $pool.labels | nindent 4 }}
+spec:
+  managementPolicies: {{ toYaml $pool.cidrManagementPolicies | nindent 4 }}
+  forProvider:
+    cidr: {{ $cidr.cidr | toJson }}
+    ipamPoolIdRef:
+      name: {{ $pool.resourceName }}
+    region: {{ $pool.region }}
+  providerConfigRef:
+    kind: {{ $ipam.providerConfig.kind }}
+    name: {{ $ipam.providerConfig.name | toJson }}
+
+  {{- if and $pool.ready (get $obs.readiness $cidrKey) }}
+
+# -----------------------------------------------------------------------------
+# Usage: Delete CIDR before Pool
+# -----------------------------------------------------------------------------
+---
+apiVersion: protection.crossplane.io/v1beta1
+kind: Usage
+metadata:
+  name: {{ printf "delete-%s-before-%s" $cidrResourceName $pool.resourceName }}
+  annotations:
+    {{ setResourceNameAnnotation (printf "delete-%s-cidr-%s-before-pool" $pool.name $cidr.name) }}
+spec:
+  replayDeletion: true
+  by:
+    apiVersion: ec2.aws.m.upbound.io/v1beta1
+    kind: VPCIpamPoolCidr
+    resourceRef:
+      name: {{ $cidrResourceName }}
+  of:
+    apiVersion: ec2.aws.m.upbound.io/v1beta1
+    kind: VPCIpamPool
+    resourceRef:
+      name: {{ $pool.resourceName }}
+
+    {{- range $child := $allPools }}
+      {{- if and (eq $child.sourcePoolRef $pool.name) $child.ready }}
+
+# -----------------------------------------------------------------------------
+# Usage: Delete child pool before parent pool's CIDR
+# -----------------------------------------------------------------------------
+---
+apiVersion: protection.crossplane.io/v1beta1
+kind: Usage
+metadata:
+  name: {{ printf "delete-%s-before-%s" $child.resourceName $cidrResourceName }}
+  annotations:
+    {{ setResourceNameAnnotation (printf "delete-%s-before-parent-cidr-%s" $child.name $cidr.name) }}
+spec:
+  replayDeletion: true
+  by:
+    apiVersion: ec2.aws.m.upbound.io/v1beta1
+    kind: VPCIpamPool
+    resourceRef:
+      name: {{ $child.resourceName }}
+  of:
+    apiVersion: ec2.aws.m.upbound.io/v1beta1
+    kind: VPCIpamPoolCidr
+    resourceRef:
+      name: {{ $cidrResourceName }}
+      {{- end }}
+    {{- end }}
+  {{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

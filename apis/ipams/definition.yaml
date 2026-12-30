@@ -187,6 +187,35 @@ spec:
                           description: |
                             VPCIpamPoolCidr external name to adopt. Format: cidr_pool-id
                             (e.g., 10.0.0.0/8_ipam-pool-0123456789abcdef0).
+                        additionalCidrs:
+                          type: array
+                          description: |
+                            Further CIDRs of the pool, next to cidr. Managed as
+                            cidrManagementPolicies says. Removing one deprovisions it.
+                          x-kubernetes-list-type: map
+                          x-kubernetes-list-map-keys:
+                          - name
+                          items:
+                            type: object
+                            required:
+                            - name
+                            - cidr
+                            properties:
+                              name:
+                                type: string
+                                description: |
+                                  Key of this CIDR within the pool; its resource is named
+                                  "{ipam}-{pool}-cidr-{name}".
+                                maxLength: 63
+                                pattern: "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+                              cidr:
+                                type: string
+                                description: CIDR to provision (e.g., 10.32.0.0/12).
+                                minLength: 1
+                              externalName:
+                                type: string
+                                description: |
+                                  VPCIpamPoolCidr external name to adopt. Format: cidr_pool-id.
                         scopeRef:
                           type: string
                           description: Reference to a custom scope defined in spec.scopes by name.
@@ -298,6 +327,35 @@ spec:
                             cidrExternalName:
                               type: string
                               description: VPCIpamPoolCidr external name to adopt.
+                            additionalCidrs:
+                              type: array
+                              description: |
+                                Further CIDRs of the pool, next to cidr. Managed as
+                                cidrManagementPolicies says. Removing one deprovisions it.
+                              x-kubernetes-list-type: map
+                              x-kubernetes-list-map-keys:
+                              - name
+                              items:
+                                type: object
+                                required:
+                                - name
+                                - cidr
+                                properties:
+                                  name:
+                                    type: string
+                                    description: |
+                                      Key of this CIDR within the pool; its resource is named
+                                      "{ipam}-{pool}-cidr-{name}".
+                                    maxLength: 63
+                                    pattern: "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+                                  cidr:
+                                    type: string
+                                    description: CIDR to provision (e.g., "fd12:3456:789b::/48").
+                                    minLength: 1
+                                  externalName:
+                                    type: string
+                                    description: |
+                                      VPCIpamPoolCidr external name to adopt. Format: cidr_pool-id.
                             scopeRef:
                               type: string
                               description: |
@@ -412,6 +470,41 @@ spec:
                             cidrExternalName:
                               type: string
                               description: VPCIpamPoolCidr external name to adopt.
+                            provisionCidr:
+                              type: boolean
+                              description: |
+                                Whether a top-level pool without cidr gets one of netmaskLength
+                                from Amazon. Defaults to true. Set it to false for a pool that
+                                has no CIDR (yet). Ignored when cidr is set and on child pools.
+                            additionalCidrs:
+                              type: array
+                              description: |
+                                Further CIDRs of the pool, next to cidr. Managed as
+                                cidrManagementPolicies says. Removing one deprovisions it.
+                              x-kubernetes-list-type: map
+                              x-kubernetes-list-map-keys:
+                              - name
+                              items:
+                                type: object
+                                required:
+                                - name
+                                - cidr
+                                properties:
+                                  name:
+                                    type: string
+                                    description: |
+                                      Key of this CIDR within the pool; its resource is named
+                                      "{ipam}-{pool}-cidr-{name}".
+                                    maxLength: 63
+                                    pattern: "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+                                  cidr:
+                                    type: string
+                                    description: CIDR to provision (e.g., "2600:1f26:47:d000::/52").
+                                    minLength: 1
+                                  externalName:
+                                    type: string
+                                    description: |
+                                      VPCIpamPoolCidr external name to adopt. Format: cidr_pool-id.
                             publicIpSource:
                               type: string
                               description: Source of public IP addresses. Defaults to amazon.

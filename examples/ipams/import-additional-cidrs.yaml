@@ -1,0 +1,38 @@
+# Import pools that hold more than one CIDR (observe only).
+#
+# cidr holds one of a pool's CIDRs, additionalCidrs the others. Each entry has a
+# name of its own, which names its resource, so entries can be listed in any
+# order. Works the same in pools.ipv4, pools.ipv6.ula and pools.ipv6.gua.
+#
+# Covers: a top-level pool and its child pool, two CIDRs in each.
+apiVersion: aws.hops.ops.com.ai/v1alpha1
+kind: IPAM
+metadata:
+  name: imported
+  namespace: default
+spec:
+  managementPolicies: ["Observe"]
+  externalName: ipam-0123456789abcdef0
+  region: us-east-1
+
+  pools:
+    ipv4:
+      - name: global
+        externalName: ipam-pool-0aaaaaaaaaaaaaaaa
+        cidr: 10.0.0.0/8
+        cidrExternalName: 10.0.0.0/8_ipam-pool-0aaaaaaaaaaaaaaaa
+        additionalCidrs:
+          - name: 100-64-0-0-10
+            cidr: 100.64.0.0/10
+            externalName: 100.64.0.0/10_ipam-pool-0aaaaaaaaaaaaaaaa
+
+      - name: eu-west-1
+        sourcePoolRef: global
+        locale: eu-west-1
+        externalName: ipam-pool-0bbbbbbbbbbbbbbbb
+        cidr: 10.16.0.0/12
+        cidrExternalName: 10.16.0.0/12_ipam-pool-0bbbbbbbbbbbbbbbb
+        additionalCidrs:
+          - name: 10-32-0-0-12
+            cidr: 10.32.0.0/12
+            externalName: 10.32.0.0/12_ipam-pool-0bbbbbbbbbbbbbbbb

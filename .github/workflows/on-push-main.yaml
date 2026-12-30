@@ -36,6 +36,8 @@ jobs:
           { "example": "examples/ipams/management-policies.yaml" },
           { "example": "examples/ipams/import-existing.yaml" },
           { "example": "examples/ipams/import-existing.yaml", "observed_resources": "examples/test/mocks/observed-resources/import-existing/steps/1/" },
+          { "example": "examples/ipams/import-additional-cidrs.yaml", "observed_resources": "examples/test/mocks/observed-resources/import-additional-cidrs/steps/1/" },
+          { "example": "examples/ipams/import-pool-without-cidr.yaml", "observed_resources": "examples/test/mocks/observed-resources/import-pool-without-cidr/steps/1/" },
           { "example": "examples/ipams/ipv6-only.yaml" }
         ]
       api_path: apis/ipams
