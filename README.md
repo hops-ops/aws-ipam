@@ -244,6 +244,63 @@ spec:
 
 Set `cidrManagementPolicies` to keep an adopted CIDR in Observe mode while Crossplane updates its pool. A generated CIDR inherits the pool’s effective policies when the field is omitted.
 
+To leave everything exactly as it is, observe only and state what exists:
+
+```yaml
+spec:
+  managementPolicies: ["Observe"]
+  externalName: ipam-0123456789abcdef0
+  region: us-east-1
+  scopes:
+    - name: team-a
+      externalName: ipam-scope-0123456789abcdef0
+      forProvider:                      # overrides the template's description and tags
+        description: "Team A: isolated"
+        tags:
+          Owner: team-a
+  pools:                                # optional: omit for an IPAM without pools
+    ipv6:
+      gua:
+        - name: ipv6-public
+          externalName: ipam-pool-0fedcba9876543210
+          cidr: "2600:1f26:47:c000::/52"  # the CIDR the pool already has
+          cidrExternalName: "2600:1f26:47:c000::/52_ipam-pool-0fedcba9876543210"
+          forProvider:
+            description: "Public IPv6"
+            tags: {}                    # the pool has no tags
+```
+
+- `forProvider` on the IPAM, a scope or a pool overwrites what the template would set; `forProvider.tags` replaces the whole default tag set (`Name`, `hops.ops.com.ai/*`).
+- IPv6 pools accept `cidr` as IPv4 pools do; it takes precedence over `netmaskLength`. A GUA child pool has a CIDR only when `cidr` is set.
+- A pool with several CIDRs states one of them in `cidr` and the others in `additionalCidrs`, each under a `name` of its own. A CIDR that is not stated is left as it is and is not represented.
+- A top-level GUA pool that has no CIDR sets `provisionCidr: false`. Otherwise it gets one from Amazon, as a new pool does.
+- `publicIpSource` and `awsService` always get a value on a GUA pool. For a pool that has none, `forProvider` states it as empty.
+
+```yaml
+spec:
+  managementPolicies: ["Observe"]
+  pools:
+    ipv4:
+      - name: eu-west-1
+        externalName: ipam-pool-0123456789abcdef0
+        cidr: 10.16.0.0/12
+        cidrExternalName: 10.16.0.0/12_ipam-pool-0123456789abcdef0
+        additionalCidrs:
+          - name: 10-32-0-0-12          # any stable name: it names the resource
+            cidr: 10.32.0.0/12
+            externalName: 10.32.0.0/12_ipam-pool-0123456789abcdef0
+    ipv6:
+      gua:
+        - name: byoip-v6
+          externalName: ipam-pool-0fedcba9876543210
+          publicIpSource: byoip
+          provisionCidr: false          # nothing provisioned into it yet
+          forProvider:
+            awsService: ""              # AWS reports no service for it
+```
+
+An importer such as `hops scan` should write, for every pool: the first provisioned CIDR in `cidr` and `cidrExternalName`, and every further one in `additionalCidrs`, named after the CIDR so the name does not depend on the order AWS lists them in; and `provisionCidr: false` on a top-level GUA pool with no provisioned CIDR. Leave both fields out everywhere else.
+
 ## Using IPAM Pools
 
 Reference pool IDs from status when creating VPCs. The XRD exposes all pool IDs for downstream consumption.
@@ -311,7 +368,7 @@ This XRD creates the following AWS resources:
 | `VPCIpam` | Core IPAM instance with default scopes | Always |
 | `VPCIpamScope` | Custom scope for isolated address spaces | When `scopes` defined |
 | `VPCIpamPool` | Address pool (IPv4 or IPv6) | For each pool in `pools` |
-| `VPCIpamPoolCidr` | CIDR provisioned to a pool | For top-level pools with `cidr` or `netmaskLength` |
+| `VPCIpamPoolCidr` | CIDR provisioned to a pool | For pools with `cidr` or `netmaskLength`, and for each of `additionalCidrs` |
 | `Usage` | Deletion ordering (pool → CIDR dependencies) | When dependent resources are Ready |
 
 ## Development

@@ -11,6 +11,34 @@ import models.io.upbound.dev.meta.v1alpha1 as metav1alpha1
 # - Edge cases: When A and B are set, the interaction produces expected output
 # =============================================================================
 
+# An observed, ready resource as Crossplane passes it to the composition.
+_observed = lambda kind: str, name: str, key: str, atProvider: {str:} -> {str:} {
+    {
+        apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+        kind = kind
+        metadata = {
+            name = name
+            annotations = {"crossplane.io/composition-resource-name" = key}
+        }
+        status = {
+            conditions = [{type = "Ready", status = "True"}]
+            atProvider = atProvider
+        }
+    }
+}
+
+_observed_ipam = lambda name: str -> {str:} {
+    _observed("VPCIpam", name, "ipam", {
+        id = "ipam-test"
+        privateDefaultScopeId = "ipam-scope-private-test"
+        publicDefaultScopeId = "ipam-scope-public-test"
+    })
+}
+
+_ref = lambda kind: str, name: str -> {str:} {
+    {apiVersion = "ec2.aws.m.upbound.io/v1beta1", kind = kind, name = name}
+}
+
 _items = [
 
     # =========================================================================
@@ -1284,6 +1312,798 @@ _items = [
                         name = "test-scope-adopt-scope-adopted"
                         annotations = {"crossplane.io/external-name" = "ipam-scope-0123456789abcdef0"}
                     }
+                }
+            ]
+        }
+    }
+
+    # =========================================================================
+    # Test: Pool tags and labels stay on their own pool
+    # =========================================================================
+    # When: Two pools have different tags and labels
+    # Then: Each pool carries its own name and values, never another pool's,
+    #       and the IPAM carries no pool-specific tag or label
+    # Regression: sprig merge writes into its first argument, so merging into
+    # the shared base map gave every pool (and the IPAM) the first pool's values.
+    metav1alpha1.CompositionTest{
+        metadata.name = "pool-tags-and-labels-stay-per-pool"
+        spec = {
+            compositionPath = "apis/ipams/composition.yaml"
+            xrdPath = "apis/ipams/definition.yaml"
+            timeoutSeconds = 120
+            validate = True
+            xr = {
+                apiVersion = "aws.hops.ops.com.ai/v1alpha1"
+                kind = "IPAM"
+                metadata.name = "test-leak"
+                spec = {
+                    region = "us-east-1"
+                    tags = {env = "prod"}
+                    pools = {
+                        ipv4 = [
+                            {name = "pool-a", cidr = "10.0.0.0/16", tags = {team = "a"}, labels = {tier = "a"}}
+                            {name = "pool-b", cidr = "10.1.0.0/16", tags = {team = "b"}, labels = {tier = "b"}}
+                        ]
+                        ipv6.ula = [{name = "pool-c", netmaskLength = 48, tags = {team = "c"}}]
+                    }
+                }
+            }
+            observedResources = [
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpam"
+                    metadata = {
+                        name = "test-leak"
+                        annotations = {"crossplane.io/composition-resource-name" = "ipam"}
+                    }
+                    status = {
+                        conditions = [{type = "Ready", status = "True"}]
+                        atProvider = {
+                            id = "ipam-test"
+                            privateDefaultScopeId = "ipam-scope-private-test"
+                            publicDefaultScopeId = "ipam-scope-public-test"
+                        }
+                    }
+                }
+            ]
+            assertResources = [
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpam"
+                    metadata = {
+                        name = "test-leak"
+                        "(contains(keys(labels), 'hops.ops.com.ai/ipam-pool'))" = False
+                        "(contains(keys(labels), 'tier'))" = False
+                    }
+                    spec.forProvider = {
+                        "(contains(keys(tags), 'hops.ops.com.ai/ipam-pool'))" = False
+                        "(contains(keys(tags), 'team'))" = False
+                        tags = {env = "prod"}
+                    }
+                }
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpamPool"
+                    metadata = {
+                        name = "test-leak-pool-a"
+                        labels = {"hops.ops.com.ai/ipam-pool" = "pool-a", tier = "a"}
+                    }
+                    spec.forProvider.tags = {
+                        "hops.ops.com.ai/ipam-pool" = "pool-a"
+                        team = "a"
+                        env = "prod"
+                    }
+                }
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpamPool"
+                    metadata = {
+                        name = "test-leak-pool-b"
+                        labels = {"hops.ops.com.ai/ipam-pool" = "pool-b", tier = "b"}
+                    }
+                    spec.forProvider.tags = {
+                        "hops.ops.com.ai/ipam-pool" = "pool-b"
+                        team = "b"
+                        env = "prod"
+                    }
+                }
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpamPool"
+                    metadata = {
+                        name = "test-leak-pool-c"
+                        labels = {"hops.ops.com.ai/ipam-pool" = "pool-c"}
+                        "(contains(keys(labels), 'tier'))" = False
+                    }
+                    spec.forProvider.tags = {
+                        "hops.ops.com.ai/ipam-pool" = "pool-c"
+                        team = "c"
+                    }
+                }
+            ]
+        }
+    }
+
+    # =========================================================================
+    # Test: Scope tags and labels stay on their own scope
+    # =========================================================================
+    # When: Two custom scopes have different tags, and a pool uses one of them
+    # Then: Each scope carries its own name and tags; the pool carries no scope tag
+    metav1alpha1.CompositionTest{
+        metadata.name = "scope-tags-and-labels-stay-per-scope"
+        spec = {
+            compositionPath = "apis/ipams/composition.yaml"
+            xrdPath = "apis/ipams/definition.yaml"
+            timeoutSeconds = 120
+            validate = True
+            xr = {
+                apiVersion = "aws.hops.ops.com.ai/v1alpha1"
+                kind = "IPAM"
+                metadata.name = "test-scope-leak"
+                spec = {
+                    region = "us-east-1"
+                    scopes = [
+                        {name = "team-a", tags = {team = "a"}}
+                        {name = "team-b", tags = {team = "b"}}
+                    ]
+                    pools.ipv4 = [{name = "pool", cidr = "10.0.0.0/8", scopeRef = "team-b"}]
+                }
+            }
+            assertResources = [
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpamScope"
+                    metadata = {
+                        name = "test-scope-leak-scope-team-a"
+                        labels = {"hops.ops.com.ai/ipam-scope" = "team-a"}
+                    }
+                    spec.forProvider.tags = {"hops.ops.com.ai/ipam-scope" = "team-a", team = "a"}
+                }
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpamScope"
+                    metadata = {
+                        name = "test-scope-leak-scope-team-b"
+                        labels = {"hops.ops.com.ai/ipam-scope" = "team-b"}
+                    }
+                    spec.forProvider.tags = {"hops.ops.com.ai/ipam-scope" = "team-b", team = "b"}
+                }
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpamPool"
+                    metadata = {
+                        name = "test-scope-leak-pool"
+                        "(contains(keys(labels), 'hops.ops.com.ai/ipam-scope'))" = False
+                    }
+                    spec.forProvider = {
+                        ipamScopeIdRef.name = "test-scope-leak-scope-team-b"
+                        "(contains(keys(tags), 'hops.ops.com.ai/ipam-scope'))" = False
+                        "(contains(keys(tags), 'team'))" = False
+                    }
+                }
+            ]
+        }
+    }
+
+    # =========================================================================
+    # Test: Scope forProvider overrides template defaults
+    # =========================================================================
+    # When: A scope sets forProvider.description and forProvider.tags
+    # Then: VPCIpamScope has exactly those (tags replace the default set), so an
+    #       imported scope can be matched to what it already is
+    metav1alpha1.CompositionTest{
+        metadata.name = "scope-forprovider-override"
+        spec = {
+            compositionPath = "apis/ipams/composition.yaml"
+            xrdPath = "apis/ipams/definition.yaml"
+            timeoutSeconds = 120
+            validate = True
+            xr = {
+                apiVersion = "aws.hops.ops.com.ai/v1alpha1"
+                kind = "IPAM"
+                metadata.name = "test-scope-fp"
+                spec = {
+                    region = "us-east-1"
+                    managementPolicies = ["Observe"]
+                    scopes = [{
+                        name = "legacy"
+                        externalName = "ipam-scope-0123456789abcdef0"
+                        forProvider = {
+                            description = "Legacy: isolated scope"
+                            tags = {Owner = "network"}
+                        }
+                    }]
+                }
+            }
+            assertResources = [
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpamScope"
+                    metadata = {
+                        name = "test-scope-fp-scope-legacy"
+                        annotations = {"crossplane.io/external-name" = "ipam-scope-0123456789abcdef0"}
+                    }
+                    spec = {
+                        managementPolicies = ["Observe"]
+                        forProvider = {
+                            description = "Legacy: isolated scope"
+                            tags = {Owner = "network"}
+                            "(length(keys(tags)))" = 1
+                        }
+                    }
+                }
+            ]
+        }
+    }
+
+    # =========================================================================
+    # Test: IPAM without IPv4 pools
+    # =========================================================================
+    # When: Only an IPv6 ULA pool is defined (no pools.ipv4)
+    # Then: The IPAM and the ULA pool render, and status.pools.ipv4 is empty.
+    #       (`up test` does not check the XR against its XRD; that pools.ipv4 is
+    #       optional in the schema is covered by examples/ipams/ipv6-only.yaml
+    #       in `make validate`.)
+    metav1alpha1.CompositionTest{
+        metadata.name = "ipv6-only-ipam"
+        spec = {
+            compositionPath = "apis/ipams/composition.yaml"
+            xrdPath = "apis/ipams/definition.yaml"
+            timeoutSeconds = 120
+            validate = True
+            xr = {
+                apiVersion = "aws.hops.ops.com.ai/v1alpha1"
+                kind = "IPAM"
+                metadata.name = "test-v6-only"
+                spec = {
+                    region = "us-east-1"
+                    pools.ipv6.ula = [{name = "private-v6", netmaskLength = 48}]
+                }
+            }
+            observedResources = [
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpam"
+                    metadata = {
+                        name = "test-v6-only"
+                        annotations = {"crossplane.io/composition-resource-name" = "ipam"}
+                    }
+                    status = {
+                        conditions = [{type = "Ready", status = "True"}]
+                        atProvider = {
+                            id = "ipam-test"
+                            privateDefaultScopeId = "ipam-scope-private-test"
+                            publicDefaultScopeId = "ipam-scope-public-test"
+                        }
+                    }
+                }
+            ]
+            assertResources = [
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpam"
+                    metadata.name = "test-v6-only"
+                }
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpamPool"
+                    metadata.name = "test-v6-only-private-v6"
+                    spec.forProvider.addressFamily = "ipv6"
+                }
+                {
+                    apiVersion = "aws.hops.ops.com.ai/v1alpha1"
+                    kind = "IPAM"
+                    metadata.name = "test-v6-only"
+                    status.pools.ipv4 = []
+                }
+            ]
+        }
+    }
+
+    # =========================================================================
+    # Test: IPAM without any pool
+    # =========================================================================
+    # When: spec.pools is omitted
+    # Then: Only the IPAM renders and status.pools lists no pool
+    metav1alpha1.CompositionTest{
+        metadata.name = "ipam-without-pools"
+        spec = {
+            compositionPath = "apis/ipams/composition.yaml"
+            xrdPath = "apis/ipams/definition.yaml"
+            timeoutSeconds = 120
+            validate = True
+            xr = {
+                apiVersion = "aws.hops.ops.com.ai/v1alpha1"
+                kind = "IPAM"
+                metadata.name = "test-empty"
+                spec = {
+                    region = "us-east-1"
+                    externalName = "ipam-0123456789abcdef0"
+                    managementPolicies = ["Observe"]
+                }
+            }
+            assertResources = [
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpam"
+                    metadata = {
+                        name = "test-empty"
+                        annotations = {"crossplane.io/external-name" = "ipam-0123456789abcdef0"}
+                    }
+                    spec.managementPolicies = ["Observe"]
+                }
+                {
+                    apiVersion = "aws.hops.ops.com.ai/v1alpha1"
+                    kind = "IPAM"
+                    metadata.name = "test-empty"
+                    status.pools = {ipv4 = [], ipv6 = {ula = [], gua = []}}
+                }
+            ]
+        }
+    }
+
+    # =========================================================================
+    # Test: IPv6 ULA pool with a stated CIDR
+    # =========================================================================
+    # When: A ULA pool sets cidr (and cidrExternalName to import it)
+    # Then: VPCIpamPoolCidr has that cidr, no netmaskLength, and the external name
+    metav1alpha1.CompositionTest{
+        metadata.name = "ipv6-ula-stated-cidr"
+        spec = {
+            compositionPath = "apis/ipams/composition.yaml"
+            xrdPath = "apis/ipams/definition.yaml"
+            timeoutSeconds = 120
+            validate = True
+            xr = {
+                apiVersion = "aws.hops.ops.com.ai/v1alpha1"
+                kind = "IPAM"
+                metadata.name = "test-ula-cidr"
+                spec = {
+                    region = "us-east-1"
+                    managementPolicies = ["Observe"]
+                    pools.ipv6.ula = [{
+                        name = "private-v6"
+                        externalName = "ipam-pool-0aaaaaaaaaaaaaaaa"
+                        cidr = "fd12:3456:789a::/48"
+                        cidrExternalName = "fd12:3456:789a::/48_ipam-pool-0aaaaaaaaaaaaaaaa"
+                    }]
+                }
+            }
+            observedResources = [
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpam"
+                    metadata = {
+                        name = "test-ula-cidr"
+                        annotations = {"crossplane.io/composition-resource-name" = "ipam"}
+                    }
+                    status = {
+                        conditions = [{type = "Ready", status = "True"}]
+                        atProvider = {
+                            id = "ipam-test"
+                            privateDefaultScopeId = "ipam-scope-private-test"
+                            publicDefaultScopeId = "ipam-scope-public-test"
+                        }
+                    }
+                }
+            ]
+            assertResources = [
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpamPoolCidr"
+                    metadata = {
+                        name = "test-ula-cidr-private-v6-cidr"
+                        annotations = {"crossplane.io/external-name" = "fd12:3456:789a::/48_ipam-pool-0aaaaaaaaaaaaaaaa"}
+                    }
+                    spec = {
+                        managementPolicies = ["Observe"]
+                        forProvider = {
+                            cidr = "fd12:3456:789a::/48"
+                            "(contains(keys(@), 'netmaskLength'))" = False
+                        }
+                    }
+                }
+            ]
+        }
+    }
+
+    # =========================================================================
+    # Test: IPv6 GUA pools with a stated CIDR
+    # =========================================================================
+    # When: A top-level GUA pool and its child pool both set cidr
+    # Then: Each gets a VPCIpamPoolCidr with that cidr and no netmaskLength;
+    #       the child pool without cidr still renders (and, as before, has no CIDR)
+    metav1alpha1.CompositionTest{
+        metadata.name = "ipv6-gua-stated-cidr"
+        spec = {
+            compositionPath = "apis/ipams/composition.yaml"
+            xrdPath = "apis/ipams/definition.yaml"
+            timeoutSeconds = 120
+            validate = True
+            xr = {
+                apiVersion = "aws.hops.ops.com.ai/v1alpha1"
+                kind = "IPAM"
+                metadata.name = "test-gua-cidr"
+                spec = {
+                    region = "us-east-1"
+                    pools.ipv6.gua = [
+                        {name = "public-v6", cidr = "2600:1f26:47:c000::/52"}
+                        {name = "public-v6-use1", sourcePoolRef = "public-v6", locale = "us-east-1", cidr = "2600:1f26:47:c000::/56"}
+                        {name = "public-v6-usw2", sourcePoolRef = "public-v6", locale = "us-west-2"}
+                    ]
+                }
+            }
+            observedResources = [
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpam"
+                    metadata = {
+                        name = "test-gua-cidr"
+                        annotations = {"crossplane.io/composition-resource-name" = "ipam"}
+                    }
+                    status = {
+                        conditions = [{type = "Ready", status = "True"}]
+                        atProvider = {
+                            id = "ipam-test"
+                            privateDefaultScopeId = "ipam-scope-private-test"
+                            publicDefaultScopeId = "ipam-scope-public-test"
+                        }
+                    }
+                }
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpamPool"
+                    metadata = {
+                        name = "test-gua-cidr-public-v6"
+                        annotations = {"crossplane.io/composition-resource-name" = "ipam-pool-public-v6"}
+                    }
+                    status = {
+                        conditions = [{type = "Ready", status = "True"}]
+                        atProvider = {
+                            id = "ipam-pool-0bbbbbbbbbbbbbbbb"
+                            ipamScopeId = "ipam-scope-public-test"
+                        }
+                    }
+                }
+            ]
+            assertResources = [
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpamPoolCidr"
+                    metadata.name = "test-gua-cidr-public-v6-cidr"
+                    spec.forProvider = {
+                        cidr = "2600:1f26:47:c000::/52"
+                        "(contains(keys(@), 'netmaskLength'))" = False
+                    }
+                }
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpamPoolCidr"
+                    metadata.name = "test-gua-cidr-public-v6-use1-cidr"
+                    spec.forProvider = {
+                        cidr = "2600:1f26:47:c000::/56"
+                        ipamPoolIdRef.name = "test-gua-cidr-public-v6-use1"
+                        "(contains(keys(@), 'netmaskLength'))" = False
+                    }
+                }
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpamPool"
+                    metadata.name = "test-gua-cidr-public-v6-usw2"
+                    spec.forProvider.sourceIpamPoolId = "ipam-pool-0bbbbbbbbbbbbbbbb"
+                }
+            ]
+        }
+    }
+
+    # =========================================================================
+    # Test: Descriptions are written as strings whatever they contain
+    # =========================================================================
+    # When: Pool and scope descriptions contain ": " and " #" (special in YAML)
+    # Then: The render succeeds and the descriptions arrive unchanged
+    metav1alpha1.CompositionTest{
+        metadata.name = "descriptions-with-yaml-special-characters"
+        spec = {
+            compositionPath = "apis/ipams/composition.yaml"
+            xrdPath = "apis/ipams/definition.yaml"
+            timeoutSeconds = 120
+            validate = True
+            xr = {
+                apiVersion = "aws.hops.ops.com.ai/v1alpha1"
+                kind = "IPAM"
+                metadata.name = "test-desc"
+                spec = {
+                    region = "us-east-1"
+                    scopes = [{name = "team-a", description = "Team A: isolated #1"}]
+                    pools = {
+                        ipv4 = [{name = "v4", cidr = "10.0.0.0/8", description = "Prod: primary pool #1"}]
+                        ipv6 = {
+                            ula = [{name = "ula", netmaskLength = 48, description = "ULA: private #2"}]
+                            gua = [{name = "gua", description = "GUA: public #3"}]
+                        }
+                    }
+                }
+            }
+            observedResources = [
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpam"
+                    metadata = {
+                        name = "test-desc"
+                        annotations = {"crossplane.io/composition-resource-name" = "ipam"}
+                    }
+                    status = {
+                        conditions = [{type = "Ready", status = "True"}]
+                        atProvider = {
+                            id = "ipam-test"
+                            privateDefaultScopeId = "ipam-scope-private-test"
+                            publicDefaultScopeId = "ipam-scope-public-test"
+                        }
+                    }
+                }
+            ]
+            assertResources = [
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpamScope"
+                    metadata.name = "test-desc-scope-team-a"
+                    spec.forProvider.description = "Team A: isolated #1"
+                }
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpamPool"
+                    metadata.name = "test-desc-v4"
+                    spec.forProvider.description = "Prod: primary pool #1"
+                }
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpamPool"
+                    metadata.name = "test-desc-ula"
+                    spec.forProvider.description = "ULA: private #2"
+                }
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpamPool"
+                    metadata.name = "test-desc-gua"
+                    spec.forProvider.description = "GUA: public #3"
+                }
+            ]
+        }
+    }
+
+    # =========================================================================
+    # Test: A pool with more than one CIDR
+    # =========================================================================
+    # When: Pools of every family set additionalCidrs
+    # Then: Each entry is a VPCIpamPoolCidr of its own on that pool, with its
+    #       external name and the policies of the pool's CIDR, next to that CIDR
+    metav1alpha1.CompositionTest{
+        metadata.name = "additional-cidrs-render-for-every-family"
+        spec = {
+            compositionPath = "apis/ipams/composition.yaml"
+            xrdPath = "apis/ipams/definition.yaml"
+            timeoutSeconds = 120
+            validate = True
+            xr = {
+                apiVersion = "aws.hops.ops.com.ai/v1alpha1"
+                kind = "IPAM"
+                metadata.name = "test-cidrs"
+                spec = {
+                    region = "us-east-1"
+                    pools = {
+                        ipv4 = [{
+                            name = "v4"
+                            cidr = "10.16.0.0/12"
+                            cidrManagementPolicies = ["Observe"]
+                            additionalCidrs = [
+                                {name = "10-32-0-0-12", cidr = "10.32.0.0/12", externalName = "10.32.0.0/12_ipam-pool-0aaaaaaaaaaaaaaaa"}
+                                {name = "second", cidr = "10.48.0.0/12"}
+                            ]
+                        }]
+                        ipv6 = {
+                            ula = [{name = "ula", netmaskLength = 48, additionalCidrs = [{name = "more", cidr = "fd12:3456:789b::/48"}]}]
+                            gua = [{name = "gua", cidr = "2600:1f26:47:c000::/52", additionalCidrs = [{name = "more", cidr = "2600:1f26:47:d000::/52"}]}]
+                        }
+                    }
+                }
+            }
+            observedResources = [_observed_ipam("test-cidrs")]
+            assertResources = [
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpamPoolCidr"
+                    metadata.name = "test-cidrs-v4-cidr"
+                    spec.forProvider.cidr = "10.16.0.0/12"
+                }
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpamPoolCidr"
+                    metadata = {
+                        name = "test-cidrs-v4-cidr-10-32-0-0-12"
+                        annotations = {"crossplane.io/external-name" = "10.32.0.0/12_ipam-pool-0aaaaaaaaaaaaaaaa"}
+                    }
+                    spec = {
+                        managementPolicies = ["Observe"]
+                        forProvider = {
+                            cidr = "10.32.0.0/12"
+                            ipamPoolIdRef.name = "test-cidrs-v4"
+                            region = "us-east-1"
+                            "(length(keys(@)))" = 3
+                        }
+                    }
+                }
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpamPoolCidr"
+                    metadata = {
+                        name = "test-cidrs-v4-cidr-second"
+                        "(contains(keys(annotations), 'crossplane.io/external-name'))" = False
+                    }
+                    spec.forProvider.cidr = "10.48.0.0/12"
+                }
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpamPoolCidr"
+                    metadata.name = "test-cidrs-ula-cidr-more"
+                    spec = {
+                        managementPolicies = ["*"]
+                        forProvider = {cidr = "fd12:3456:789b::/48", ipamPoolIdRef.name = "test-cidrs-ula"}
+                    }
+                }
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpamPoolCidr"
+                    metadata.name = "test-cidrs-gua-cidr-more"
+                    spec.forProvider = {cidr = "2600:1f26:47:d000::/52", ipamPoolIdRef.name = "test-cidrs-gua"}
+                }
+            ]
+        }
+    }
+
+    # =========================================================================
+    # Test: Deletion order around additional CIDRs
+    # =========================================================================
+    # When: A pool, its child pool and its additional CIDR are ready
+    # Then: The child pool goes before the CIDR, and the CIDR before the pool
+    metav1alpha1.CompositionTest{
+        metadata.name = "additional-cidrs-are-protected"
+        spec = {
+            compositionPath = "apis/ipams/composition.yaml"
+            xrdPath = "apis/ipams/definition.yaml"
+            timeoutSeconds = 120
+            validate = True
+            xr = {
+                apiVersion = "aws.hops.ops.com.ai/v1alpha1"
+                kind = "IPAM"
+                metadata.name = "test-usages"
+                spec = {
+                    region = "us-east-1"
+                    pools.ipv4 = [
+                        {name = "parent", cidr = "10.0.0.0/8", additionalCidrs = [{name = "more", cidr = "100.64.0.0/10"}]}
+                        {name = "child", sourcePoolRef = "parent", cidr = "100.64.0.0/16"}
+                    ]
+                }
+            }
+            observedResources = [
+                _observed_ipam("test-usages")
+                _observed("VPCIpamPool", "test-usages-parent", "ipam-pool-parent", {id = "ipam-pool-parent", ipamScopeId = "ipam-scope-private-test"})
+                _observed("VPCIpamPool", "test-usages-child", "ipam-pool-child", {id = "ipam-pool-child", ipamScopeId = "ipam-scope-private-test"})
+                _observed("VPCIpamPoolCidr", "test-usages-parent-cidr-more", "ipam-pool-parent-cidr-more", {cidr = "100.64.0.0/10"})
+            ]
+            assertResources = [
+                {
+                    apiVersion = "protection.crossplane.io/v1beta1"
+                    kind = "Usage"
+                    metadata.name = "delete-test-usages-child-before-test-usages-parent-cidr-more"
+                    spec = {
+                        by = {kind = "VPCIpamPool", resourceRef.name = "test-usages-child"}
+                        of = {kind = "VPCIpamPoolCidr", resourceRef.name = "test-usages-parent-cidr-more"}
+                    }
+                }
+                {
+                    apiVersion = "protection.crossplane.io/v1beta1"
+                    kind = "Usage"
+                    metadata.name = "delete-test-usages-parent-cidr-more-before-test-usages-parent"
+                    spec = {
+                        by = {kind = "VPCIpamPoolCidr", resourceRef.name = "test-usages-parent-cidr-more"}
+                        of = {kind = "VPCIpamPool", resourceRef.name = "test-usages-parent"}
+                    }
+                }
+            ]
+        }
+    }
+
+    # =========================================================================
+    # Test: Additional CIDRs wait with their pool
+    # =========================================================================
+    # When: A child pool's parent is not observed yet
+    # Then: Neither the child pool nor any CIDR of it renders. resourceRefs lists
+    #       every composed resource and lists are compared exactly.
+    metav1alpha1.CompositionTest{
+        metadata.name = "additional-cidrs-wait-for-their-pool"
+        spec = {
+            compositionPath = "apis/ipams/composition.yaml"
+            xrdPath = "apis/ipams/definition.yaml"
+            timeoutSeconds = 120
+            validate = True
+            xr = {
+                apiVersion = "aws.hops.ops.com.ai/v1alpha1"
+                kind = "IPAM"
+                metadata.name = "test-cidr-wait"
+                spec = {
+                    region = "us-east-1"
+                    pools.ipv4 = [
+                        {name = "parent", cidr = "10.0.0.0/8"}
+                        {name = "child", sourcePoolRef = "parent", cidr = "10.16.0.0/12", additionalCidrs = [{name = "more", cidr = "10.32.0.0/12"}]}
+                    ]
+                }
+            }
+            observedResources = [_observed_ipam("test-cidr-wait")]
+            assertResources = [
+                {
+                    apiVersion = "aws.hops.ops.com.ai/v1alpha1"
+                    kind = "IPAM"
+                    metadata.name = "test-cidr-wait"
+                    spec.crossplane.resourceRefs = [
+                        _ref("VPCIpamPoolCidr", "test-cidr-wait-parent-cidr")
+                        _ref("VPCIpamPool", "test-cidr-wait-parent")
+                        _ref("VPCIpam", "test-cidr-wait")
+                    ]
+                }
+            ]
+        }
+    }
+
+    # =========================================================================
+    # Test: A top-level GUA pool without a CIDR
+    # =========================================================================
+    # When: provisionCidr is false on one pool, true or unset on others, and
+    #       false next to a stated cidr
+    # Then: Only the first has no VPCIpamPoolCidr; an empty awsService in
+    #       forProvider takes the place of the default
+    metav1alpha1.CompositionTest{
+        metadata.name = "ipv6-gua-pool-without-cidr"
+        spec = {
+            compositionPath = "apis/ipams/composition.yaml"
+            xrdPath = "apis/ipams/definition.yaml"
+            timeoutSeconds = 120
+            validate = True
+            xr = {
+                apiVersion = "aws.hops.ops.com.ai/v1alpha1"
+                kind = "IPAM"
+                metadata.name = "test-gua-bare"
+                spec = {
+                    region = "us-east-1"
+                    pools.ipv6.gua = [
+                        {name = "bare", provisionCidr = False, publicIpSource = "byoip", forProvider = {awsService = ""}}
+                        {name = "stated", provisionCidr = False, cidr = "2600:1f26:47:c000::/52"}
+                        {name = "asked", provisionCidr = True}
+                        {name = "unset"}
+                    ]
+                }
+            }
+            observedResources = [_observed_ipam("test-gua-bare")]
+            assertResources = [
+                {
+                    apiVersion = "aws.hops.ops.com.ai/v1alpha1"
+                    kind = "IPAM"
+                    metadata.name = "test-gua-bare"
+                    spec.crossplane.resourceRefs = [
+                        _ref("VPCIpamPoolCidr", "test-gua-bare-asked-cidr")
+                        _ref("VPCIpamPoolCidr", "test-gua-bare-stated-cidr")
+                        _ref("VPCIpamPoolCidr", "test-gua-bare-unset-cidr")
+                        _ref("VPCIpamPool", "test-gua-bare-asked")
+                        _ref("VPCIpamPool", "test-gua-bare-bare")
+                        _ref("VPCIpamPool", "test-gua-bare-stated")
+                        _ref("VPCIpamPool", "test-gua-bare-unset")
+                        _ref("VPCIpam", "test-gua-bare")
+                    ]
+                }
+                {
+                    apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+                    kind = "VPCIpamPool"
+                    metadata.name = "test-gua-bare-bare"
+                    spec.forProvider = {publicIpSource = "byoip", awsService = ""}
                 }
             ]
         }

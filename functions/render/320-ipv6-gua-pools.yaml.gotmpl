@@ -36,7 +36,7 @@ spec:
   managementPolicies: {{ toYaml $pool.managementPolicies | nindent 4 }}
   forProvider:
     addressFamily: {{ $pool.addressFamily }}
-    description: {{ $pool.description }}
+    description: {{ $pool.description | toJson }}
     {{- if $pool.isChildPool }}
     sourceIpamPoolId: {{ $pool.parentId }}
     ipamScopeId: {{ $pool.scopeId }}
@@ -68,7 +68,7 @@ spec:
     {{- end }}
   providerConfigRef:
     kind: {{ $ipam.providerConfig.kind }}
-    name: {{ $ipam.providerConfig.name }}
+    name: {{ $ipam.providerConfig.name | toJson }}
 
     # -------------------------------------------------------------------------
     # Usage: Delete child pool before parent pool
@@ -129,9 +129,10 @@ spec:
     {{- end }}
 
     # -------------------------------------------------------------------------
-    # VPCIpamPoolCidr - GUA pools (not child pools) need CIDR for Amazon allocation
+    # VPCIpamPoolCidr - cidr if stated, else (top-level pools, unless
+    # provisionCidr is false) one Amazon allocates by netmaskLength
     # -------------------------------------------------------------------------
-    {{- if not $pool.isChildPool }}
+    {{- if or $pool.cidr $pool.provisionCidr }}
 
 ---
 apiVersion: ec2.aws.m.upbound.io/v1beta1
@@ -148,7 +149,9 @@ metadata:
 spec:
   managementPolicies: {{ toYaml $pool.cidrManagementPolicies | nindent 4 }}
   forProvider:
-    {{- if $pool.netmaskLength }}
+    {{- if $pool.cidr }}
+    cidr: {{ $pool.cidr | toJson }}
+    {{- else if $pool.netmaskLength }}
     netmaskLength: {{ $pool.netmaskLength }}
     {{- end }}
     ipamPoolIdRef:
@@ -156,7 +159,7 @@ spec:
     region: {{ $pool.region }}
   providerConfigRef:
     kind: {{ $ipam.providerConfig.kind }}
-    name: {{ $ipam.providerConfig.name }}
+    name: {{ $ipam.providerConfig.name | toJson }}
 
       # -----------------------------------------------------------------------
       # Usage: Delete CIDR before Pool

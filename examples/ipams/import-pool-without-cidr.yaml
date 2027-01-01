@@ -1,0 +1,28 @@
+# Import a public IPv6 (GUA) pool that has no CIDR (observe only).
+#
+# A top-level GUA pool gets a CIDR from Amazon unless provisionCidr is false. A
+# pool waiting for a bring-your-own-IP range has none to import, so it says so.
+# This one has no AWS service either: awsService always gets a value, and an
+# empty one in forProvider takes its place.
+apiVersion: aws.hops.ops.com.ai/v1alpha1
+kind: IPAM
+metadata:
+  name: imported
+  namespace: default
+spec:
+  managementPolicies: ["Observe"]
+  externalName: ipam-0123456789abcdef0
+  region: us-east-1
+
+  pools:
+    ipv6:
+      gua:
+        - name: byoip-v6
+          externalName: ipam-pool-0cccccccccccccccc
+          publicIpSource: byoip
+          provisionCidr: false
+          forProvider:
+            awsService: ""
+            description: "Our own IPv6 range"
+            publiclyAdvertisable: true
+            tags: {}

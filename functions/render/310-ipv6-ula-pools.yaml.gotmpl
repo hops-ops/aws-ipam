@@ -4,7 +4,8 @@
 # IPv6 ULA IPAM Pools
 # ===================
 # Renders VPCIpamPool, VPCIpamPoolCidr, and Usage resources for IPv6 ULA pools using $state.
-# ULA pools use private address space (fd00::/8) auto-assigned by AWS via netmaskLength.
+# ULA pools use private address space (fd00::/8): auto-assigned by AWS via
+# netmaskLength, or stated with cidr (as when importing an existing pool).
 #
 
 {{- $ipam := $state.ipam }}
@@ -36,7 +37,7 @@ spec:
   managementPolicies: {{ toYaml $pool.managementPolicies | nindent 4 }}
   forProvider:
     addressFamily: {{ $pool.addressFamily }}
-    description: {{ $pool.description }}
+    description: {{ $pool.description | toJson }}
     {{- if $pool.isChildPool }}
     sourceIpamPoolId: {{ $pool.parentId }}
     ipamScopeId: {{ $pool.scopeId }}
@@ -67,7 +68,7 @@ spec:
     {{- end }}
   providerConfigRef:
     kind: {{ $ipam.providerConfig.kind }}
-    name: {{ $ipam.providerConfig.name }}
+    name: {{ $ipam.providerConfig.name | toJson }}
 
     # -------------------------------------------------------------------------
     # Usage: Delete pool before custom scope
@@ -158,9 +159,9 @@ spec:
     {{- end }}
 
     # -------------------------------------------------------------------------
-    # VPCIpamPoolCidr - ULA pools use netmaskLength
+    # VPCIpamPoolCidr - cidr if stated, else netmaskLength
     # -------------------------------------------------------------------------
-    {{- if $pool.netmaskLength }}
+    {{- if or $pool.cidr $pool.netmaskLength }}
 
 ---
 apiVersion: ec2.aws.m.upbound.io/v1beta1
@@ -177,13 +178,17 @@ metadata:
 spec:
   managementPolicies: {{ toYaml $pool.cidrManagementPolicies | nindent 4 }}
   forProvider:
+    {{- if $pool.cidr }}
+    cidr: {{ $pool.cidr | toJson }}
+    {{- else }}
     netmaskLength: {{ $pool.netmaskLength }}
+    {{- end }}
     ipamPoolIdRef:
       name: {{ $pool.resourceName }}
     region: {{ $pool.region }}
   providerConfigRef:
     kind: {{ $ipam.providerConfig.kind }}
-    name: {{ $ipam.providerConfig.name }}
+    name: {{ $ipam.providerConfig.name | toJson }}
 
       # -----------------------------------------------------------------------
       # Usage: Delete CIDR before Pool

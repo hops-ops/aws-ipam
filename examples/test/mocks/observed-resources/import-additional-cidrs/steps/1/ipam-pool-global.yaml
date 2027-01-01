@@ -1,0 +1,23 @@
+# Parent pool observed, so its child pool renders
+apiVersion: ec2.aws.m.upbound.io/v1beta1
+kind: VPCIpamPool
+metadata:
+  name: imported-global
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: ipam-pool-global
+    gotemplating.fn.crossplane.io/composition-resource-name: ipam-pool-global
+    crossplane.io/external-name: ipam-pool-0aaaaaaaaaaaaaaaa
+status:
+  conditions:
+    - type: Ready
+      status: "True"
+    - type: Synced
+      status: "True"
+  atProvider:
+    id: ipam-pool-0aaaaaaaaaaaaaaaa
+    arn: arn:aws:ec2::123456789012:ipam-pool/ipam-pool-0aaaaaaaaaaaaaaaa
+    ipamScopeId: ipam-scope-0aaa111122223333a
+    ipamScopeType: private
+    addressFamily: ipv4
+    state: create-complete

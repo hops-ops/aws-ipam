@@ -73,13 +73,14 @@
     "description" ($pool.description | default (printf "%s pool for %s" $poolName $state.ipam.name))
     "managementPolicies" $poolMgmtPolicies
     "cidrManagementPolicies" (dig "cidrManagementPolicies" $poolMgmtPolicies $pool)
-    "labels" (merge $state.ipam.labels (dict "hops.ops.com.ai/ipam-pool" $poolName) ($pool.labels | default dict))
-    "tags" (merge $state.ipam.tags (dict "hops.ops.com.ai/ipam-pool" $poolName) ($pool.tags | default dict))
+    "labels" (merge (dict) $state.ipam.labels (dict "hops.ops.com.ai/ipam-pool" $poolName) ($pool.labels | default dict))
+    "tags" (merge (dict) $state.ipam.tags (dict "hops.ops.com.ai/ipam-pool" $poolName) ($pool.tags | default dict))
     "forProvider" ($pool.forProvider | default dict)
     "externalName" ($pool.externalName | default "")
     "cidrExternalName" ($pool.cidrExternalName | default "")
     "cidr" ($pool.cidr | default "")
     "netmaskLength" $pool.netmaskLength
+    "additionalCidrs" ($pool.additionalCidrs | default list)
     "allocations" ($pool.allocations | default dict)
     "isChildPool" $isChildPool
     "usesCustomScope" $usesCustomScope
@@ -161,13 +162,14 @@
     "description" ($pool.description | default (printf "%s pool for %s" $poolName $state.ipam.name))
     "managementPolicies" $poolMgmtPolicies
     "cidrManagementPolicies" (dig "cidrManagementPolicies" $poolMgmtPolicies $pool)
-    "labels" (merge $state.ipam.labels (dict "hops.ops.com.ai/ipam-pool" $poolName) ($pool.labels | default dict))
-    "tags" (merge $state.ipam.tags (dict "hops.ops.com.ai/ipam-pool" $poolName) ($pool.tags | default dict))
+    "labels" (merge (dict) $state.ipam.labels (dict "hops.ops.com.ai/ipam-pool" $poolName) ($pool.labels | default dict))
+    "tags" (merge (dict) $state.ipam.tags (dict "hops.ops.com.ai/ipam-pool" $poolName) ($pool.tags | default dict))
     "forProvider" ($pool.forProvider | default dict)
     "externalName" ($pool.externalName | default "")
     "cidrExternalName" ($pool.cidrExternalName | default "")
     "cidr" ($pool.cidr | default "")
     "netmaskLength" $pool.netmaskLength
+    "additionalCidrs" ($pool.additionalCidrs | default list)
     "allocations" ($pool.allocations | default dict)
     "isChildPool" $isChildPool
     "usesCustomScope" $usesCustomScope
@@ -229,6 +231,13 @@
     {{- $scopeId = $obs.ipam.publicDefaultScopeId }}
   {{- end }}
 
+  # A child pool has a CIDR only when cidr is stated. A top-level pool gets one
+  # from Amazon unless told not to; hasKey so an explicit false is honoured.
+  {{- $provisionCidr := not $isChildPool }}
+  {{- if and $provisionCidr (hasKey $pool "provisionCidr") }}
+    {{- $provisionCidr = $pool.provisionCidr }}
+  {{- end }}
+
   # Build config
   {{- $config := dict
     "name" $poolName
@@ -242,13 +251,14 @@
     "description" ($pool.description | default (printf "%s pool for %s" $poolName $state.ipam.name))
     "managementPolicies" $poolMgmtPolicies
     "cidrManagementPolicies" (dig "cidrManagementPolicies" $poolMgmtPolicies $pool)
-    "labels" (merge $state.ipam.labels (dict "hops.ops.com.ai/ipam-pool" $poolName) ($pool.labels | default dict))
-    "tags" (merge $state.ipam.tags (dict "hops.ops.com.ai/ipam-pool" $poolName) ($pool.tags | default dict))
+    "labels" (merge (dict) $state.ipam.labels (dict "hops.ops.com.ai/ipam-pool" $poolName) ($pool.labels | default dict))
+    "tags" (merge (dict) $state.ipam.tags (dict "hops.ops.com.ai/ipam-pool" $poolName) ($pool.tags | default dict))
     "forProvider" ($pool.forProvider | default dict)
     "externalName" ($pool.externalName | default "")
     "cidrExternalName" ($pool.cidrExternalName | default "")
     "cidr" ($pool.cidr | default "")
     "netmaskLength" $pool.netmaskLength
+    "additionalCidrs" ($pool.additionalCidrs | default list)
     "allocations" ($pool.allocations | default dict)
     "isChildPool" $isChildPool
     "usesCustomScope" false
@@ -262,6 +272,7 @@
     "render" $canRender
     "publicIpSource" ($pool.publicIpSource | default "amazon")
     "awsService" ($pool.awsService | default "ec2")
+    "provisionCidr" $provisionCidr
   }}
 
   {{- $ipv6GuaPools = append $ipv6GuaPools $config }}

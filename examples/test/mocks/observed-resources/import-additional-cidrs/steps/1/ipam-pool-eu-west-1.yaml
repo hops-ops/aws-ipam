@@ -1,0 +1,25 @@
+# Child pool observed, so the Usages between pool and CIDRs render
+apiVersion: ec2.aws.m.upbound.io/v1beta1
+kind: VPCIpamPool
+metadata:
+  name: imported-eu-west-1
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: ipam-pool-eu-west-1
+    gotemplating.fn.crossplane.io/composition-resource-name: ipam-pool-eu-west-1
+    crossplane.io/external-name: ipam-pool-0bbbbbbbbbbbbbbbb
+status:
+  conditions:
+    - type: Ready
+      status: "True"
+    - type: Synced
+      status: "True"
+  atProvider:
+    id: ipam-pool-0bbbbbbbbbbbbbbbb
+    arn: arn:aws:ec2::123456789012:ipam-pool/ipam-pool-0bbbbbbbbbbbbbbbb
+    sourceIpamPoolId: ipam-pool-0aaaaaaaaaaaaaaaa
+    locale: eu-west-1
+    ipamScopeId: ipam-scope-0aaa111122223333a
+    ipamScopeType: private
+    addressFamily: ipv4
+    state: create-complete

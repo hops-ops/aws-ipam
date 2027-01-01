@@ -15,7 +15,7 @@
 apiVersion: ec2.aws.m.upbound.io/v1beta1
 kind: VPCIpam
 metadata:
-  name: {{ $ipam.name }}
+  name: {{ $ipam.name | toJson }}
   annotations:
     {{ setResourceNameAnnotation "ipam" }}
     {{- if $ipam.externalName }}
@@ -25,18 +25,18 @@ metadata:
 spec:
   managementPolicies: {{ toYaml $ipam.managementPolicies | nindent 4 }}
   forProvider:
-    description: {{ printf "%s IPAM" $ipam.name }}
+    description: {{ printf "%s IPAM" $ipam.name | toJson }}
     region: {{ $ipam.region }}
     operatingRegions:
       {{- range $ipam.computedRegions }}
       - regionName: {{ . }}
       {{- end }}
     tags:
-      Name: {{ $ipam.name }}
+      Name: {{ $ipam.name | toJson }}
       {{- toYaml $ipam.defaultTags | nindent 6 }}
     {{- with $ipam.forProvider }}
     {{ toYaml . | nindent 4 }}
     {{- end }}
   providerConfigRef:
     kind: {{ $ipam.providerConfig.kind }}
-    name: {{ $ipam.providerConfig.name }}
+    name: {{ $ipam.providerConfig.name | toJson }}

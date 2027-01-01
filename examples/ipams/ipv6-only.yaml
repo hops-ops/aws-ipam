@@ -1,0 +1,15 @@
+# IPAM without IPv4 pools: pools.ipv4 is optional.
+apiVersion: aws.hops.ops.com.ai/v1alpha1
+kind: IPAM
+metadata:
+  name: ipv6-only
+  namespace: example-env
+spec:
+  providerConfigRef:
+    name: platform-root
+  region: us-east-1
+  pools:
+    ipv6:
+      ula:
+        - name: private-v6
+          netmaskLength: 48

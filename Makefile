@@ -17,7 +17,12 @@ EXAMPLES := \
 	examples/ipams/standard.yaml::examples/test/mocks/observed-resources/standard/steps/2/ \
 	examples/ipams/standard.yaml::examples/test/mocks/observed-resources/standard/steps/3/ \
 	examples/ipams/standard.yaml::examples/test/mocks/observed-resources/standard/steps/4/ \
-	examples/ipams/management-policies.yaml::
+	examples/ipams/management-policies.yaml:: \
+	examples/ipams/import-existing.yaml:: \
+	examples/ipams/import-existing.yaml::examples/test/mocks/observed-resources/import-existing/steps/1/ \
+	examples/ipams/import-additional-cidrs.yaml::examples/test/mocks/observed-resources/import-additional-cidrs/steps/1/ \
+	examples/ipams/import-pool-without-cidr.yaml::examples/test/mocks/observed-resources/import-pool-without-cidr/steps/1/ \
+	examples/ipams/ipv6-only.yaml::
 
 clean:
 	rm -rf _output
